@@ -5,12 +5,6 @@ const { prettyUrls } = require('hexo-util')
 const crypto = require('crypto')
 const moment = require('moment-timezone')
 
-const absoluteUrlPattern = /^(?:[a-z][a-z\d+.-]*:)?\/\//i
-const relativeUrlPattern = /^(\.\/|\.\.\/|\/|[^/]+\/).*$/
-const colorPattern = /^(#|rgb|rgba|hsl|hsla)/i
-const simpleFilePattern = /\.(png|jpg|jpeg|gif|bmp|webp|svg|tiff)$/i
-const archiveRegex = /\/archives\//
-
 hexo.extend.helper.register('truncate', truncateContent)
 
 hexo.extend.helper.register('postDesc', data => {
@@ -19,67 +13,39 @@ hexo.extend.helper.register('postDesc', data => {
 
 hexo.extend.helper.register('cloudTags', function (options = {}) {
   const env = this
-  let { source, minfontsize, maxfontsize, limit, unit = 'px', orderby, order, page = 'tags', custom_colors } = options
+  let { source, minfontsize, maxfontsize, limit, unit = 'px', orderby, order, page = 'tags' } = options
 
   if (limit > 0) {
     source = source.limit(limit)
   }
 
   const sizes = [...new Set(source.map(tag => tag.length).sort((a, b) => a - b))]
-  const sizeMap = new Map(sizes.map((size, index) => [size, index]))
-  const length = sizes.length - 1
 
   const getRandomColor = () => {
-    const r = Math.floor(Math.random() * 201)
-    const g = Math.floor(Math.random() * 201)
-    const b = Math.floor(Math.random() * 201)
+    const randomColor = () => Math.floor(Math.random() * 201)
+    const r = randomColor()
+    const g = randomColor()
+    const b = randomColor()
     return `rgb(${Math.max(r, 50)}, ${Math.max(g, 50)}, ${Math.max(b, 50)})`
   }
 
-  const normalizeColors = input => {
-    if (!input) return null
-    if (typeof input === 'string') {
-      const color = input.trim()
-      return color ? [color] : null
+  const generateStyle = (size, unit, page) => {
+    if (page === 'tags') {
+      return `font-size: ${parseFloat(size.toFixed(2)) + unit}; background-color: ${getRandomColor()};`
+    } else {
+      return `font-size: ${parseFloat(size.toFixed(2)) + unit}; color: ${getRandomColor()};`
     }
-    if (Array.isArray(input)) {
-      const result = []
-      for (let i = 0; i < input.length; i++) {
-        const value = input[i]
-        if (value === null || value === undefined) continue
-        const color = String(value).trim()
-        if (!color) continue
-        result.push(color)
-      }
-      return result.length ? result : null
-    }
-    return null
   }
 
-  const userColors = normalizeColors(custom_colors)
-
-  const resolveColorClass = (idx) => `tag-color-${idx % userColors.length}`
-
-  const generateStyle = (size, unit, page, color) => {
-    const colorStyle = page === 'tags' ? `background-color: ${color};` : `color: ${color};`
-    return `font-size: ${parseFloat(size.toFixed(2))}${unit}; ${colorStyle}`
-  }
-
-  return source.sort(orderby, order).map((tag, idx) => {
-    const ratio = length ? sizeMap.get(tag.length) / length : 0
+  const length = sizes.length - 1
+  const result = source.sort(orderby, order).map(tag => {
+    const ratio = length ? sizes.indexOf(tag.length) / length : 0
     const size = minfontsize + ((maxfontsize - minfontsize) * ratio)
-
-    if (userColors && userColors.length) {
-      const colorClass = resolveColorClass(idx)
-      const color = userColors[idx % userColors.length]
-      const style = generateStyle(size, unit, page, color)
-      return `<a href="${env.url_for(tag.path)}" class="tag-cloud-item ${colorClass}" style="${style}">${tag.name}</a>`
-    }
-
-    const color = getRandomColor()
-    const style = generateStyle(size, unit, page, color)
+    const style = generateStyle(size, unit, page)
     return `<a href="${env.url_for(tag.path)}" style="${style}">${tag.name}</a>`
   }).join('')
+
+  return result
 })
 
 hexo.extend.helper.register('urlNoIndex', function (url = null, trailingIndex = false, trailingHtml = false) {
@@ -111,7 +77,7 @@ hexo.extend.helper.register('findArchivesTitle', function (page, menu, date) {
         if (result) return result
       }
 
-      if (archiveRegex.test(m[key])) {
+      if (/\/archives\//.test(m[key])) {
         return key
       }
     }
@@ -123,9 +89,13 @@ hexo.extend.helper.register('findArchivesTitle', function (page, menu, date) {
 hexo.extend.helper.register('getBgPath', function (path) {
   if (!path) return ''
 
+  const absoluteUrlPattern = /^(?:[a-z][a-z\d+.-]*:)?\/\//i
+  const relativeUrlPattern = /^(\.\/|\.\.\/|\/|[^/]+\/).*$/
+  const colorPattern = /^(#|rgb|rgba|hsl|hsla)/i
+
   if (colorPattern.test(path)) {
     return `background-color: ${path};`
-  } else if (absoluteUrlPattern.test(path) || relativeUrlPattern.test(path) || simpleFilePattern.test(path)) {
+  } else if (absoluteUrlPattern.test(path) || relativeUrlPattern.test(path)) {
     return `background-image: url(${this.url_for(path)});`
   } else {
     return `background: ${path};`
@@ -134,34 +104,39 @@ hexo.extend.helper.register('getBgPath', function (path) {
 
 hexo.extend.helper.register('shuoshuoFN', (data, page) => {
   const { limit } = page
-
-  // Shallow copy to avoid mutating original data
-  let processedData = data.map(item => ({ ...item }))
+  let finalResult = ''
 
   // Check if limit.value is a valid date
   const isValidDate = date => !isNaN(Date.parse(date))
 
   // order by date
-  processedData.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+  const orderByDate = data => data.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
 
   // Apply number limit or time limit conditionally
-  if (limit && limit.type === 'num' && limit.value > 0) {
-    processedData = processedData.slice(0, limit.value)
-  } else if (limit && limit.type === 'date' && isValidDate(limit.value)) {
-    const limitDate = Date.parse(limit.value)
-    processedData = processedData.filter(item => Date.parse(item.date) >= limitDate)
+  const limitData = data => {
+    if (limit && limit.type === 'num' && limit.value > 0) {
+      return data.slice(0, limit.value)
+    } else if (limit && limit.type === 'date' && isValidDate(limit.value)) {
+      const limitDate = Date.parse(limit.value)
+      return data.filter(item => Date.parse(item.date) >= limitDate)
+    }
+
+    return data
   }
+
+  orderByDate(data)
+  finalResult = limitData(data)
 
   // This is a hack method, because hexo treats time as UTC time
   // so you need to manually convert the time zone
-  processedData.forEach(item => {
+  finalResult.forEach(item => {
     const utcDate = moment.utc(item.date).format('YYYY-MM-DD HH:mm:ss')
     item.date = moment.tz(utcDate, hexo.config.timezone).format('YYYY-MM-DD HH:mm:ss')
     // markdown
     item.content = hexo.render.renderSync({ text: item.content, engine: 'markdown' })
   })
 
-  return processedData
+  return finalResult
 })
 
 hexo.extend.helper.register('getPageType', (page, isHome) => {

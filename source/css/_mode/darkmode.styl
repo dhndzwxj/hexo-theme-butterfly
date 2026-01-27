@@ -130,7 +130,6 @@ if hexo-config('darkmode.enable') || hexo-config('display_mode') == 'dark'
 
     // hide-tags
     .hide-button,
-    .toggle-button,
     #post-outdate-notice,
     .error-img,
     .container iframe,
@@ -141,9 +140,9 @@ if hexo-config('darkmode.enable') || hexo-config('display_mode') == 'dark'
 
     img:not(.cover)
       if hexo-config('lazyload.enable') && hexo-config('lazyload.blur') && !hexo-config('lazyload.placeholder')
-        filter: blur(0) brightness(.88) contrast(.95)
+        filter: blur(0) brightness(.8)
       else
-        filter: brightness(.88) contrast(.95)
+        filter: brightness(.8)
 
     #aside-content .aside-list > .aside-list-item:not(:last-child)
       border-bottom: 1px dashed alpha(#FFFFFF, .1)

@@ -1,6 +1,11 @@
 figure.highlight
   table
-    @extend $scrollbar-style
+    // scrollbar - firefox
+    @-moz-document url-prefix()
+      scrollbar-color: var(--hlscrollbar-bg) transparent
+
+    &::-webkit-scrollbar-thumb
+      background: var(--hlscrollbar-bg)
 
   pre .deletion
     color: $highlight-deletion
